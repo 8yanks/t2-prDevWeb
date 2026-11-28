@@ -1,3 +1,4 @@
+import Pantry from './Pantry.jsx'
 import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
@@ -79,6 +80,7 @@ function App() {
         </>}
         {error && <p role="alert" className="error">{error}</p>}
       </section>
+      {!loading && <Pantry key={user?.id ?? 'guest'} user={user} />}
     </main>
   )
 }

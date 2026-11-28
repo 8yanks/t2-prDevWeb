@@ -1,0 +1,204 @@
+import React, { useEffect, useRef, useState } from 'react'
+
+async function request(path, method = 'GET', body) {
+  const response = await fetch('/api/' + path, {
+    method,
+    ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+  })
+  if (response.status === 204) return
+  const data = await response.json()
+  if (!response.ok) throw new Error(data.error)
+  return data
+}
+
+function ConfirmDialog({ name, onCancel, onConfirm, busy }) {
+  const dialog = useRef(null)
+  useEffect(() => { dialog.current.showModal() }, [])
+  return <dialog ref={dialog} aria-labelledby="delete-title" onCancel={event => {
+    event.preventDefault()
+    if (!busy) onCancel()
+  }}>
+    <h2 id="delete-title">Confirmer la suppression</h2>
+    <p>Supprimer « {name} » ?</p>
+    <div className="actions">
+      <button autoFocus type="button" className="secondary" onClick={onCancel} disabled={busy}>Annuler</button>
+      <button type="button" onClick={onConfirm} disabled={busy}>Supprimer</button>
+    </div>
+  </dialog>
+}
+
+function NameForm({ name = '', label, action, disabled, onSubmit }) {
+  return <form onSubmit={async event => {
+    event.preventDefault()
+    const form = event.currentTarget
+    if (await onSubmit(new FormData(form).get('name')) && !name) form.reset()
+  }}>
+    <label>{label}<input name="name" defaultValue={name} required maxLength={100} /></label>
+    <button disabled={disabled}>{action}</button>
+  </form>
+}
+
+export default function Pantry({ user }) {
+  const [tab, setTab] = useState('recipes')
+  const [data, setData] = useState(null)
+  const [editing, setEditing] = useState(null)
+  const [confirmation, setConfirmation] = useState(null)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function load() {
+    const [recipes, ingredients, lists] = await Promise.all([
+      request('recipes'), user ? request('ingredients') : [], user ? request('shopping-lists') : [],
+    ])
+    return { recipes, ingredients, lists }
+  }
+
+  useEffect(() => {
+    let active = true
+    load().then(result => { if (active) setData(result) }).catch(error => {
+      if (active) setError(error.message)
+    })
+    return () => { active = false }
+  }, [])
+
+  function navigate(next) {
+    setTab(next)
+    setEditing(null)
+    setError('')
+    setMessage('')
+  }
+
+  async function mutate(path, method, body, notice = 'Enregistré.') {
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      await request(path, method, body)
+      setEditing(null)
+      setConfirmation(null)
+      try {
+        setData(await load())
+      } catch {
+        setError('Modification enregistrée. Recharge la page pour actualiser les données.')
+        return true
+      }
+      setMessage(notice)
+      return true
+    } catch (error) {
+      setConfirmation(null)
+      setError(error.message)
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const remove = (name, path) => setConfirmation({ name, path })
+  const { recipes, ingredients, lists } = data ?? { recipes: [], ingredients: [], lists: [] }
+
+  return <section aria-label="Recettes et listes">
+    <nav className="actions" aria-label="Navigation">
+      <button aria-pressed={tab === 'recipes'} onClick={() => navigate('recipes')} disabled={busy}>Recettes</button>
+      {user && <button aria-pressed={tab === 'lists'} onClick={() => navigate('lists')} disabled={busy}>Mes listes</button>}
+      {user?.role === 'Admin' && <button aria-pressed={tab === 'ingredients'} onClick={() => navigate('ingredients')} disabled={busy}>Ingrédients</button>}
+    </nav>
+    {error && <p role="alert" className="error">{error}</p>}
+    {message && <p role="status">{message}</p>}
+    {!data && !error && <p role="status">Chargement…</p>}
+    {data && tab === 'recipes' && <>
+      <h2>Recettes</h2>
+      {user && !editing && <button onClick={() => setEditing({ kind: 'recipe' })} disabled={busy}>Nouvelle recette</button>}
+      {editing?.kind === 'recipe' && <form className="entry" key={editing.id ?? 'new'} onSubmit={event => {
+        event.preventDefault()
+        const fields = new FormData(event.currentTarget)
+        mutate(editing.id ? 'recipes/' + editing.id : 'recipes', editing.id ? 'PUT' : 'POST', {
+          title: fields.get('title'), instructions: fields.get('instructions'), public: fields.has('public'),
+          ingredientIds: fields.getAll('ingredients').map(Number),
+        })
+      }}>
+        <label>Titre<input name="title" required maxLength={100} defaultValue={editing.title} /></label>
+        <label>Préparation<textarea name="instructions" required maxLength={5000} defaultValue={editing.instructions} /></label>
+        <label className="check"><input name="public" type="checkbox" defaultChecked={editing.public} />Recette publique</label>
+        <fieldset>
+          <legend>Ingrédients</legend>
+          {ingredients.length === 0 && <p>Le catalogue est vide.</p>}
+          {ingredients.map(ingredient => <label className="check" key={ingredient.id}>
+            <input type="checkbox" name="ingredients" value={ingredient.id}
+              defaultChecked={editing.ingredients?.some(selected => selected.id === ingredient.id)} />
+            {ingredient.name}
+          </label>)}
+        </fieldset>
+        <div className="actions">
+          <button disabled={busy}>Enregistrer</button>
+          <button type="button" className="secondary" disabled={busy} onClick={() => setEditing(null)}>Annuler</button>
+        </div>
+      </form>}
+      {!recipes.length && <p>Aucune recette disponible.</p>}
+      {recipes.map(recipe => <article className="entry" key={recipe.id}>
+        <h3>{recipe.title}</h3>
+        {recipe.mine && <small>{recipe.public ? 'Publique' : 'Privée'}</small>}
+        <p className="instructions">{recipe.instructions}</p>
+        {recipe.ingredients.length > 0 && <p>{recipe.ingredients.map(ingredient => ingredient.name).join(', ')}</p>}
+        {recipe.mine && <div className="actions">
+          <button disabled={busy} onClick={() => setEditing({ ...recipe, kind: 'recipe' })}>Modifier</button>
+          <button disabled={busy} onClick={() => remove(recipe.title, 'recipes/' + recipe.id)}>Supprimer</button>
+        </div>}
+        {user && recipe.ingredients.length > 0 && (lists.length ? <form className="import" onSubmit={event => {
+          event.preventDefault()
+          const id = new FormData(event.currentTarget).get('list')
+          mutate('shopping-lists/' + id + '/imports', 'POST', { recipeId: recipe.id }, 'Ingrédients ajoutés.')
+        }}>
+          <label>Liste de destination<select name="list">{lists.map(list => <option key={list.id} value={list.id}>{list.name}</option>)}</select></label>
+          <button disabled={busy}>Ajouter les ingrédients</button>
+        </form> : <button className="secondary" disabled={busy} onClick={() => navigate('lists')}>Créer une liste de courses</button>)}
+      </article>)}
+    </>}
+    {data && tab === 'ingredients' && <>
+      <h2>Catalogue d’ingrédients</h2>
+      <NameForm label="Nouvel ingrédient" action="Ajouter" disabled={busy}
+        onSubmit={name => mutate('ingredients', 'POST', { name })} />
+      {ingredients.map(ingredient => <article className="entry" key={ingredient.id}>
+        {editing?.id === ingredient.id ? <NameForm name={ingredient.name} label="Nom" action="Enregistrer" disabled={busy}
+          onSubmit={name => mutate('ingredients/' + ingredient.id, 'PUT', { name })} /> : <h3>{ingredient.name}</h3>}
+        <div className="actions">
+          <button disabled={busy} onClick={() => setEditing(editing?.id === ingredient.id ? null : ingredient)}>
+            {editing?.id === ingredient.id ? 'Annuler' : 'Modifier'}
+          </button>
+          <button disabled={busy} onClick={() => remove(ingredient.name, 'ingredients/' + ingredient.id)}>Supprimer</button>
+        </div>
+      </article>)}
+    </>}
+    {data && tab === 'lists' && <>
+      <h2>Mes listes de courses</h2>
+      <NameForm label="Nouvelle liste" action="Créer la liste" disabled={busy}
+        onSubmit={name => mutate('shopping-lists', 'POST', { name })} />
+      {lists.map(list => {
+        const path = 'shopping-lists/' + list.id
+        return <article className="entry" key={list.id}>
+          <h3>{list.name}</h3>
+          {editing?.id === list.id && <NameForm name={list.name} label="Nouveau nom" action="Enregistrer" disabled={busy}
+            onSubmit={name => mutate(path, 'PUT', { name })} />}
+          <div className="actions">
+            <button disabled={busy} onClick={() => setEditing(editing?.id === list.id ? null : list)}>
+              {editing?.id === list.id ? 'Annuler' : 'Renommer'}
+            </button>
+            <button disabled={busy} onClick={() => remove(list.name, path)}>Supprimer la liste</button>
+          </div>
+          <ul className="items">
+            {list.items.map(item => <li key={item.id}>
+              <label className="check"><input type="checkbox" checked={Boolean(item.checked)} disabled={busy}
+                onChange={event => mutate(path + '/items/' + item.id, 'PATCH', { checked: event.target.checked })} />{item.name}</label>
+              <button disabled={busy} aria-label={'Retirer ' + item.name}
+                onClick={() => mutate(path + '/items/' + item.id, 'DELETE')}>Retirer</button>
+            </li>)}
+          </ul>
+          <NameForm label="Nouvel article" action="Ajouter" disabled={busy}
+            onSubmit={name => mutate(path + '/items', 'POST', { name })} />
+        </article>
+      })}
+    </>}
+    {confirmation && <ConfirmDialog name={confirmation.name} busy={busy} onCancel={() => setConfirmation(null)}
+      onConfirm={() => mutate(confirmation.path, 'DELETE', undefined, 'Élément supprimé.')} />}
+  </section>
+}

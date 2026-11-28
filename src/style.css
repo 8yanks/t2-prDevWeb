@@ -20,3 +20,19 @@ button:disabled { opacity: .65; cursor: wait; }
 .secondary { margin-top: .75rem; color: #35462a; background: transparent; }
 :focus-visible { outline: 3px solid #ad451d; outline-offset: 3px; }
 .error { color: #972b1f; }
+
+main { max-width: 54rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: 1rem; }
+.actions .secondary { margin-top: 0; }
+nav button[aria-pressed=false] { background: transparent; color: #35462a; }
+.entry { border-top: 1px solid #ddd7c8; margin-top: 1rem; padding-top: 1rem; overflow-wrap: anywhere; }
+.entry h3 { margin-top: 0; }
+.check { display: flex; align-items: center; gap: .5rem; }
+textarea, select { font: inherit; padding: .55rem; border: 1px solid #827d70; border-radius: .45rem; }
+textarea { min-height: 7rem; resize: vertical; }
+.instructions { white-space: pre-wrap; }
+.import { margin-top: 1rem; }
+.items { list-style: none; padding: 0; }
+.items li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .5rem; }
+dialog { max-width: min(30rem, 90vw); border: 1px solid #827d70; border-radius: .8rem; padding: 1.5rem; }
+dialog::backdrop { background: #24291d88; }

@@ -25,14 +25,17 @@ Dans un shell POSIX, utilisez `export ADMIN_EMAIL='admin@example.test'` et `expo
 
 Pour servir le front compilé et l’API ensemble, exécutez `npm run build` puis `npm start`. Ouvrez http://127.0.0.1:3001. Exécutez `npm test` pour vérifier les parcours d’authentification.
 
-## Avancement et lots
+## Fonctionnalités
 
-1. **Recettes et comptes**. Authentification et rôles disponibles. À ajouter : catalogue public, gestion des recettes personnelles et visibilité publique ou privée, avec contrôle du propriétaire sur `/api/recipes`.
-2. **Ingrédients**. Ajouter `/api/ingredients`, le sélecteur dans le formulaire de recette et la gestion du catalogue dans l’espace administrateur. Les comptes connectés lisent le catalogue, les administrateurs peuvent le modifier.
-3. **Listes de courses**. Ajouter `/api/shopping-lists` et ses articles, importer les ingrédients d’une recette accessible et permettre de cocher les articles. Les listes sont privées et réservées à leur propriétaire. Réutiliser la même modale de confirmation pour supprimer une recette et une liste.
+- **Recettes**. Créer, modifier et supprimer ses recettes personnelles, choisir leur visibilité et sélectionner leurs ingrédients. Le catalogue public est accessible sans compte.
+- **Ingrédients**. Les comptes connectés peuvent consulter le catalogue. Le rôle Admin permet de créer, renommer et supprimer les ingrédients. Un ingrédient référencé par une recette est protégé contre la suppression.
+- **Listes de courses**. Créer, renommer et supprimer ses listes privées, gérer leurs articles et importer les ingrédients d’une recette accessible. Les imports répétés évitent les doublons.
+- **Composant réutilisable**. Le dialogue de confirmation sert à supprimer les recettes, les listes et les ingrédients.
 
-Chaque membre contribue aux deux couches de son lot et signe ses propres commits.
+## Vérifications
+
+`npm test` couvre la session, les rôles, les restrictions de lecture et de modification entre comptes et l’import dans une liste. Les données privées restent réservées à leur propriétaire, y compris face à un autre compte Admin.
 
 ## Démonstration
 
-Le lien public sera ajouté après l’enregistrement. La vidéo présentera les parcours User et Admin, les restrictions d’accès et la réutilisation de la modale.
+La démonstration présente la gestion du catalogue par un administrateur, la création d’une recette privée, l’import des ingrédients dans une liste, les refus d’accès côté API et la réutilisation du dialogue de confirmation.

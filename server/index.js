@@ -1,3 +1,4 @@
+import { mountFeatures } from './features.js'
 import express from 'express'
 import { scrypt, randomBytes, createHash, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
@@ -117,6 +118,8 @@ app.delete('/api/auth/session', (req, res) => {
   deleteSession.run(sessionHash(req))
   res.clearCookie('session', cookieOptions).status(204).end()
 })
+
+mountFeatures(app, db, req => findSession.get(sessionHash(req), Date.now()))
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Route inconnue.' }))
 app.use(express.static(resolve('dist')))

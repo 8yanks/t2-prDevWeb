@@ -47,4 +47,50 @@ test('inscription, rôles et révocation de session', { timeout: 10000 }, async 
   } })
   assert.equal(adminLogin.status, 200)
   assert.equal((await adminLogin.json()).role, 'Admin')
+  const adminCookie = adminLogin.headers.get('set-cookie').split(';')[0]
+  const userCookie = login.headers.get('set-cookie').split(';')[0]
+  const second = await request('register', { method: 'POST', body: {
+    email: 'other@example.test', password: 'other-test-password',
+  } })
+  assert.equal(second.status, 201)
+  const otherCookie = second.headers.get('set-cookie').split(';')[0]
+  const endpoint = (path, options) => request('../' + path, options)
+
+  assert.equal((await endpoint('ingredients', { method: 'POST', cookie: userCookie, body: { name: 'Paprika' } })).status, 403)
+  const ingredient = await endpoint('ingredients', { method: 'POST', cookie: adminCookie, body: { name: 'Paprika' } })
+  assert.equal(ingredient.status, 201)
+  const { id: ingredientId } = await ingredient.json()
+  const body = { title: 'Riz au paprika', instructions: 'Cuire le riz.', public: false, ingredientIds: [ingredientId] }
+  const created = await endpoint('recipes', { method: 'POST', cookie: userCookie, body })
+  assert.equal(created.status, 201)
+  const { id: recipeId } = await created.json()
+  const recipe = 'recipes/' + recipeId
+  assert.equal((await endpoint(recipe, { cookie: otherCookie })).status, 404)
+  assert.equal((await endpoint(recipe, { cookie: adminCookie })).status, 404)
+  assert.deepEqual(await (await endpoint('recipes')).json(), [])
+
+  const listCreated = await endpoint('shopping-lists', { method: 'POST', cookie: otherCookie, body: { name: 'Marché' } })
+  assert.equal(listCreated.status, 201)
+  const list = 'shopping-lists/' + (await listCreated.json()).id
+  assert.equal((await endpoint(list, { cookie: userCookie })).status, 404)
+  assert.equal((await endpoint(list, { method: 'DELETE', cookie: adminCookie })).status, 404)
+  assert.equal((await endpoint(list + '/items', { method: 'POST', cookie: userCookie, body: { name: 'Riz' } })).status, 404)
+  const importRecipe = () => endpoint(list + '/imports', { method: 'POST', cookie: otherCookie, body: { recipeId } })
+  assert.equal((await importRecipe()).status, 404)
+  assert.equal((await endpoint(recipe, { method: 'PUT', cookie: userCookie, body: { ...body, public: true } })).status, 200)
+  assert.equal((await endpoint(recipe)).status, 200)
+  assert.equal((await endpoint(recipe, { method: 'PUT', cookie: otherCookie, body })).status, 404)
+  assert.equal((await endpoint('ingredients/' + ingredientId, { method: 'DELETE', cookie: adminCookie })).status, 409)
+  assert.equal((await importRecipe()).status, 200)
+  const imported = await importRecipe()
+  assert.equal(imported.status, 200)
+  const { items } = await imported.json()
+  assert.equal(items.length, 1)
+  assert.equal(items[0].name, 'Paprika')
+  const checked = await endpoint(list + '/items/' + items[0].id, { method: 'PATCH', cookie: otherCookie, body: { checked: true } })
+  assert.equal(checked.status, 200)
+  assert.equal((await checked.json()).items[0].checked, 1)
+  assert.equal((await endpoint(recipe, { method: 'DELETE', cookie: userCookie })).status, 204)
+  assert.equal((await endpoint('ingredients/' + ingredientId, { method: 'DELETE', cookie: adminCookie })).status, 204)
+  assert.equal((await endpoint(list, { method: 'DELETE', cookie: otherCookie })).status, 204)
 })
