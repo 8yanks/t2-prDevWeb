@@ -1,0 +1,33 @@
+{
+  "name": "t2-prdevweb",
+  "version": "1.0.0",
+  "description": "Projet de cours — Thème 2 : recettes et listes de courses.",
+  "scripts": {
+    "dev": "vite",
+    "api": "node --watch server/index.js",
+    "start": "node server/index.js",
+    "build": "vite build",
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/8yanks/t2-prDevWeb.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/8yanks/t2-prDevWeb/issues"
+  },
+  "homepage": "https://github.com/8yanks/t2-prDevWeb#readme",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "vite": "^8.4.0"
+  },
+  "private": true
+}
