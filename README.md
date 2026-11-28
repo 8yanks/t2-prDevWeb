@@ -39,3 +39,5 @@ Pour servir le front compilé et l’API ensemble, exécutez `npm run build` pui
 ## Démonstration
 
 La démonstration présente la gestion du catalogue par un administrateur, la création d’une recette privée, l’import des ingrédients dans une liste, les refus d’accès côté API et la réutilisation du dialogue de confirmation.
+
+[Télécharger la vidéo de démonstration (MP4)](https://github.com/8yanks/t2-prDevWeb/releases/download/demo-v1/panier-et-paprika-demo.mp4)
