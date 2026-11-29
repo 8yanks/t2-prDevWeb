@@ -81,7 +81,13 @@ export function mountFeatures(app, db, currentUser) {
   })
 
   app.use('/api/ingredients', authenticated)
-  app.get('/api/ingredients', (req, res) => res.json(all('SELECT * FROM ingredients ORDER BY name')))
+  app.get('/api/ingredients', (req, res) => {
+    const { q = '' } = req.query
+    if (typeof q !== 'string' || q.length > 100) return invalid(res)
+    const search = q.trim().toLocaleLowerCase('fr')
+    const ingredients = all('SELECT * FROM ingredients ORDER BY name')
+    res.json(search ? ingredients.filter(({ name }) => name.toLocaleLowerCase('fr').includes(search)) : ingredients)
+  })
   function saveIngredient(req, res) {
     const name = label(req.body?.name)
     if (!name) return invalid(res)
