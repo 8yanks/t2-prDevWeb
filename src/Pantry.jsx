@@ -38,6 +38,56 @@ function NameForm({ name = '', label, action, disabled, onSubmit }) {
   </form>
 }
 
+function IngredientPicker({ catalog, initial = [] }) {
+  const [selected, setSelected] = useState(() => new Set(initial.map(ingredient => ingredient.id)))
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState(catalog)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    const timer = setTimeout(() => {
+      request('ingredients?q=' + encodeURIComponent(query.trim())).then(list => {
+        if (!active) return
+        setResults(list)
+        setError('')
+      }).catch(error => { if (active) setError(error.message) })
+    }, 200)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [query])
+
+  function toggle(id, checked) {
+    setSelected(previous => {
+      const next = new Set(previous)
+      if (checked) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }
+
+  const hidden = [...selected].filter(id => !results.some(ingredient => ingredient.id === id)).length
+  return <fieldset>
+    <legend>Ingrédients</legend>
+    {[...selected].map(id => <input key={id} type="hidden" name="ingredients" value={id} />)}
+    {catalog.length === 0 ? <p>Le catalogue est vide.</p> : <>
+      <label>Rechercher un ingrédient<input type="search" value={query} maxLength={100}
+        onChange={event => setQuery(event.target.value)}
+        onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }} /></label>
+      {error && <p role="alert" className="error">{error}</p>}
+      {results.length === 0 && <p>Aucun ingrédient ne correspond à la recherche.</p>}
+      {results.map(ingredient => <label className="check" key={ingredient.id}>
+        <input type="checkbox" checked={selected.has(ingredient.id)}
+          onChange={event => toggle(ingredient.id, event.target.checked)} />
+        {ingredient.name}
+      </label>)}
+      {hidden > 0 && <small>{hidden} ingrédient{hidden > 1 ? 's' : ''} coché{hidden > 1 ? 's' : ''} masqué{hidden > 1 ? 's' : ''} par la recherche.</small>}
+    </>}
+  </fieldset>
+}
+
 export default function Pantry({ user }) {
   const [tab, setTab] = useState('recipes')
   const [data, setData] = useState(null)
@@ -120,15 +170,7 @@ export default function Pantry({ user }) {
         <label>Titre<input name="title" required maxLength={100} defaultValue={editing.title} /></label>
         <label>Préparation<textarea name="instructions" required maxLength={5000} defaultValue={editing.instructions} /></label>
         <label className="check"><input name="public" type="checkbox" defaultChecked={editing.public} />Recette publique</label>
-        <fieldset>
-          <legend>Ingrédients</legend>
-          {ingredients.length === 0 && <p>Le catalogue est vide.</p>}
-          {ingredients.map(ingredient => <label className="check" key={ingredient.id}>
-            <input type="checkbox" name="ingredients" value={ingredient.id}
-              defaultChecked={editing.ingredients?.some(selected => selected.id === ingredient.id)} />
-            {ingredient.name}
-          </label>)}
-        </fieldset>
+        <IngredientPicker catalog={ingredients} initial={editing.ingredients} />
         <div className="actions">
           <button disabled={busy}>Enregistrer</button>
           <button type="button" className="secondary" disabled={busy} onClick={() => setEditing(null)}>Annuler</button>
