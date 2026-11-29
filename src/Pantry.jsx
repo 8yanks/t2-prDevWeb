@@ -187,8 +187,14 @@ export default function Pantry({ user }) {
           </div>
           <ul className="items">
             {list.items.map(item => <li key={item.id}>
+              {editing?.item === item.id ? <NameForm name={item.name} label="Nouveau nom" action="Enregistrer" disabled={busy}
+                onSubmit={name => mutate(path + '/items/' + item.id, 'PATCH', { name })} /> :
               <label className="check"><input type="checkbox" checked={Boolean(item.checked)} disabled={busy}
-                onChange={event => mutate(path + '/items/' + item.id, 'PATCH', { checked: event.target.checked })} />{item.name}</label>
+                onChange={event => mutate(path + '/items/' + item.id, 'PATCH', { checked: event.target.checked })} />{item.name}</label>}
+              <button disabled={busy} aria-label={(editing?.item === item.id ? 'Annuler le renommage de ' : 'Renommer ') + item.name}
+                onClick={() => setEditing(editing?.item === item.id ? null : { item: item.id })}>
+                {editing?.item === item.id ? 'Annuler' : 'Renommer'}
+              </button>
               <button disabled={busy} aria-label={'Retirer ' + item.name}
                 onClick={() => mutate(path + '/items/' + item.id, 'DELETE')}>Retirer</button>
             </li>)}
