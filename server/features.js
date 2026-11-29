@@ -139,8 +139,20 @@ export function mountFeatures(app, db, currentUser) {
     res.status(201).json(listData(req.list))
   })
   app.patch('/api/shopping-lists/:id/items/:item', (req, res) => {
-    if (typeof req.body?.checked !== 'boolean') return invalid(res)
-    if (!run('UPDATE items SET checked = ? WHERE id = ? AND list = ?', Number(req.body.checked), req.params.item, req.list.id).changes) return missing(res)
+    const { checked, name: newName } = req.body ?? {}
+    const name = newName === undefined ? undefined : label(newName)
+    if (name === '') return invalid(res)
+    if (checked !== undefined && typeof checked !== 'boolean') return invalid(res)
+    if (name === undefined && checked === undefined) return invalid(res)
+    const item = get('SELECT id FROM items WHERE id = ? AND list = ?', req.params.item, req.list.id)
+    if (!item) return missing(res)
+    if (name !== undefined) {
+      if (get('SELECT 1 FROM items WHERE list = ? AND name = ? AND id <> ?', req.list.id, name, item.id)) {
+        return error(res, 409, 'Cet article figure déjà dans la liste.')
+      }
+      run('UPDATE items SET name = ? WHERE id = ?', name, item.id)
+    }
+    if (checked !== undefined) run('UPDATE items SET checked = ? WHERE id = ?', Number(checked), item.id)
     res.json(listData(req.list))
   })
   app.delete('/api/shopping-lists/:id/items/:item', (req, res) => {
