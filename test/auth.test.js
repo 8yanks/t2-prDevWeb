@@ -99,6 +99,11 @@ test('inscription, rôles et révocation de session', { timeout: 10000 }, async 
   assert.deepEqual((await renamed.json()).items[0], { ...items[0], name: 'Paprika fumé', checked: 1 })
   assert.equal((await endpoint(list + '/items', { method: 'POST', cookie: otherCookie, body: { name: 'Sel' } })).status, 201)
   assert.equal((await rename('sel')).status, 409)
+  const updated = await endpoint(itemPath, {
+    method: 'PATCH', cookie: otherCookie, body: { name: 'Paprika doux', checked: false },
+  })
+  assert.equal(updated.status, 200)
+  assert.deepEqual((await updated.json()).items[0], { ...items[0], name: 'Paprika doux', checked: 0 })
   assert.equal((await endpoint(recipe, { method: 'DELETE', cookie: userCookie })).status, 204)
   assert.equal((await endpoint('ingredients/' + ingredientId, { method: 'DELETE', cookie: adminCookie })).status, 204)
   assert.equal((await endpoint(list, { method: 'DELETE', cookie: otherCookie })).status, 204)
