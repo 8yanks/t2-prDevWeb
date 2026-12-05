@@ -230,18 +230,30 @@ export default function Pantry({ user }) {
             <button disabled={busy} onClick={() => remove(list.name, path)}>Supprimer la liste</button>
           </div>
           <ul className="items">
-            {list.items.map(item => <li key={item.id}>
-              {editing?.item === item.id ? <NameForm name={item.name} label="Nouveau nom" action="Enregistrer" disabled={busy}
-                onSubmit={name => mutate(path + '/items/' + item.id, 'PATCH', { name })} /> :
-              <label className="check"><input type="checkbox" checked={Boolean(item.checked)} disabled={busy}
-                onChange={event => mutate(path + '/items/' + item.id, 'PATCH', { checked: event.target.checked })} />{item.name}</label>}
-              <button disabled={busy} aria-label={(editing?.item === item.id ? 'Annuler le renommage de ' : 'Renommer ') + item.name}
-                onClick={() => setEditing(editing?.item === item.id ? null : { item: item.id })}>
-                {editing?.item === item.id ? 'Annuler' : 'Renommer'}
-              </button>
-              <button disabled={busy} aria-label={'Retirer ' + item.name}
-                onClick={() => mutate(path + '/items/' + item.id, 'DELETE')}>Retirer</button>
-            </li>)}
+            {list.items.map(item => {
+              const itemPath = path + '/items/' + item.id
+              const isRenaming = editing?.item === item.id
+              const renameLabel = isRenaming ? 'Annuler le renommage de ' : 'Renommer '
+
+              return <li key={item.id}>
+                {isRenaming ? (
+                  <NameForm name={item.name} label="Nouveau nom" action="Enregistrer" disabled={busy}
+                    onSubmit={name => mutate(itemPath, 'PATCH', { name })} />
+                ) : (
+                  <label className="check">
+                    <input type="checkbox" checked={Boolean(item.checked)} disabled={busy}
+                      onChange={event => mutate(itemPath, 'PATCH', { checked: event.target.checked })} />
+                    {item.name}
+                  </label>
+                )}
+                <button disabled={busy} aria-label={renameLabel + item.name}
+                  onClick={() => setEditing(isRenaming ? null : { item: item.id })}>
+                  {isRenaming ? 'Annuler' : 'Renommer'}
+                </button>
+                <button disabled={busy} aria-label={'Retirer ' + item.name}
+                  onClick={() => mutate(itemPath, 'DELETE')}>Retirer</button>
+              </li>
+            })}
           </ul>
           <NameForm label="Nouvel article" action="Ajouter" disabled={busy}
             onSubmit={name => mutate(path + '/items', 'POST', { name })} />
