@@ -36,9 +36,15 @@ export function mountFeatures(app, db, currentUser) {
   }
   function recipeData(recipe, user) {
     const { owner, ...data } = recipe
-    return { ...data, public: Boolean(data.public), mine: owner === user?.id, ingredients: all(
-      'SELECT i.id, i.name FROM ingredients i JOIN recipe_ingredients ri ON i.id = ri.ingredient WHERE ri.recipe = ? ORDER BY i.name', recipe.id,
-    ) }
+    const ingredients = all(
+      `SELECT i.id, i.name
+       FROM ingredients i
+       JOIN recipe_ingredients ri ON i.id = ri.ingredient
+       WHERE ri.recipe = ?
+       ORDER BY i.name`,
+      recipe.id,
+    )
+    return { ...data, public: Boolean(data.public), mine: owner === user?.id, ingredients }
   }
 
   app.use(['/api/recipes', '/api/ingredients', '/api/shopping-lists'], (req, res, next) => {
@@ -150,6 +156,7 @@ export function mountFeatures(app, db, currentUser) {
     if (name === '') return invalid(res)
     if (checked !== undefined && typeof checked !== 'boolean') return invalid(res)
     if (name === undefined && checked === undefined) return invalid(res)
+    // Scope the item lookup to the list already authorized by the parent route.
     const item = get('SELECT id FROM items WHERE id = ? AND list = ?', req.params.item, req.list.id)
     if (!item) return missing(res)
     if (name !== undefined) {

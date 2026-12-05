@@ -68,9 +68,11 @@ function IngredientPicker({ catalog, initial = [] }) {
     })
   }
 
-  const hidden = [...selected].filter(id => !results.some(ingredient => ingredient.id === id)).length
+  const visibleIds = new Set(results.map(ingredient => ingredient.id))
+  const hiddenCount = [...selected].filter(id => !visibleIds.has(id)).length
   return <fieldset>
     <legend>Ingrédients</legend>
+    {/* Submit the full selection even when the search hides some checkboxes. */}
     {[...selected].map(id => <input key={id} type="hidden" name="ingredients" value={id} />)}
     {catalog.length === 0 ? <p>Le catalogue est vide.</p> : <>
       <label>Rechercher un ingrédient<input type="search" value={query} maxLength={100}
@@ -83,7 +85,7 @@ function IngredientPicker({ catalog, initial = [] }) {
           onChange={event => toggle(ingredient.id, event.target.checked)} />
         {ingredient.name}
       </label>)}
-      {hidden > 0 && <small>{hidden} ingrédient{hidden > 1 ? 's' : ''} coché{hidden > 1 ? 's' : ''} masqué{hidden > 1 ? 's' : ''} par la recherche.</small>}
+      {hiddenCount > 0 && <small>{hiddenCount} ingrédient{hiddenCount > 1 ? 's' : ''} coché{hiddenCount > 1 ? 's' : ''} masqué{hiddenCount > 1 ? 's' : ''} par la recherche.</small>}
     </>}
   </fieldset>
 }
