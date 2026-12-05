@@ -104,6 +104,21 @@ test('inscription, rôles et révocation de session', { timeout: 10000 }, async 
   })
   assert.equal(updated.status, 200)
   assert.deepEqual((await updated.json()).items[0], { ...items[0], name: 'Paprika doux', checked: 0 })
+  assert.equal((await endpoint(itemPath, {
+    method: 'PATCH', cookie: otherCookie, body: { checked: true },
+  })).status, 200)
+  const clearChecked = (cookie, query = '?checked=true') =>
+    endpoint(list + '/items' + query, { method: 'DELETE', cookie })
+  assert.equal((await clearChecked(userCookie)).status, 404)
+  assert.equal((await clearChecked(otherCookie, '')).status, 400)
+  const beforeClear = await endpoint(list, { cookie: otherCookie })
+  assert.equal((await beforeClear.json()).items.length, 2)
+  assert.equal((await clearChecked(otherCookie)).status, 204)
+  assert.equal((await clearChecked(otherCookie)).status, 204)
+  const afterClear = await endpoint(list, { cookie: otherCookie })
+  assert.deepEqual((await afterClear.json()).items.map(({ name, checked }) => ({ name, checked })), [
+    { name: 'Sel', checked: 0 },
+  ])
   assert.equal((await endpoint(recipe, { method: 'DELETE', cookie: userCookie })).status, 204)
   assert.equal((await endpoint('ingredients/' + ingredientId, { method: 'DELETE', cookie: adminCookie })).status, 204)
   assert.equal((await endpoint(list, { method: 'DELETE', cookie: otherCookie })).status, 204)

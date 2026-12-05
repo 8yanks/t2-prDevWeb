@@ -171,6 +171,11 @@ export function mountFeatures(app, db, currentUser) {
     )
     res.json(listData(req.list))
   })
+  app.delete('/api/shopping-lists/:id/items', (req, res) => {
+    if (req.query.checked !== 'true') return invalid(res)
+    run('DELETE FROM items WHERE list = ? AND checked = 1', req.list.id)
+    res.status(204).end()
+  })
   app.delete('/api/shopping-lists/:id/items/:item', (req, res) => {
     if (!run('DELETE FROM items WHERE id = ? AND list = ?', req.params.item, req.list.id).changes) return missing(res)
     res.status(204).end()

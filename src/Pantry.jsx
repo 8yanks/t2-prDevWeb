@@ -11,7 +11,7 @@ async function request(path, method = 'GET', body) {
   return data
 }
 
-function ConfirmDialog({ name, onCancel, onConfirm, busy }) {
+function ConfirmDialog({ message, onCancel, onConfirm, busy }) {
   const dialog = useRef(null)
   useEffect(() => { dialog.current.showModal() }, [])
   return <dialog ref={dialog} aria-labelledby="delete-title" onCancel={event => {
@@ -19,7 +19,7 @@ function ConfirmDialog({ name, onCancel, onConfirm, busy }) {
     if (!busy) onCancel()
   }}>
     <h2 id="delete-title">Confirmer la suppression</h2>
-    <p>Supprimer « {name} » ?</p>
+    <p>{message}</p>
     <div className="actions">
       <button autoFocus type="button" className="secondary" onClick={onCancel} disabled={busy}>Annuler</button>
       <button type="button" onClick={onConfirm} disabled={busy}>Supprimer</button>
@@ -92,6 +92,7 @@ function IngredientPicker({ catalog, initial = [] }) {
 
 export default function Pantry({ user }) {
   const [tab, setTab] = useState('recipes')
+  const [recipeQuery, setRecipeQuery] = useState('')
   const [data, setData] = useState(null)
   const [editing, setEditing] = useState(null)
   const [confirmation, setConfirmation] = useState(null)
@@ -146,8 +147,10 @@ export default function Pantry({ user }) {
     }
   }
 
-  const remove = (name, path) => setConfirmation({ name, path })
+  const remove = (name, path) => setConfirmation({ message: `Supprimer « ${name} » ?`, path })
   const { recipes, ingredients, lists } = data ?? { recipes: [], ingredients: [], lists: [] }
+  const query = recipeQuery.trim().toLocaleLowerCase('fr')
+  const visibleRecipes = recipes.filter(recipe => recipe.title.toLocaleLowerCase('fr').includes(query))
 
   return <section aria-label="Recettes et listes">
     <nav className="actions" aria-label="Navigation">
@@ -160,6 +163,9 @@ export default function Pantry({ user }) {
     {!data && !error && <p role="status">Chargement…</p>}
     {data && tab === 'recipes' && <>
       <h2>Recettes</h2>
+      <label>Rechercher une recette
+        <input type="search" value={recipeQuery} onChange={event => setRecipeQuery(event.target.value)} />
+      </label>
       {user && !editing && <button onClick={() => setEditing({ kind: 'recipe' })} disabled={busy}>Nouvelle recette</button>}
       {editing?.kind === 'recipe' && <form className="entry" key={editing.id ?? 'new'} onSubmit={event => {
         event.preventDefault()
@@ -179,7 +185,8 @@ export default function Pantry({ user }) {
         </div>
       </form>}
       {!recipes.length && <p>Aucune recette disponible.</p>}
-      {recipes.map(recipe => <article className="entry" key={recipe.id}>
+      {recipes.length > 0 && visibleRecipes.length === 0 && <p role="status">Aucune recette ne correspond à la recherche.</p>}
+      {visibleRecipes.map(recipe => <article className="entry" key={recipe.id}>
         <h3>{recipe.title}</h3>
         {recipe.mine && <small>{recipe.public ? 'Publique' : 'Privée'}</small>}
         <p className="instructions">{recipe.instructions}</p>
@@ -219,8 +226,9 @@ export default function Pantry({ user }) {
         onSubmit={name => mutate('shopping-lists', 'POST', { name })} />
       {lists.map(list => {
         const path = 'shopping-lists/' + list.id
+        const checkedCount = list.items.filter(item => item.checked).length
         return <article className="entry" key={list.id}>
-          <h3>{list.name}</h3>
+          <h3>{list.name} <small>({checkedCount} / {list.items.length} articles cochés)</small></h3>
           {editing?.id === list.id && <NameForm name={list.name} label="Nouveau nom" action="Enregistrer" disabled={busy}
             onSubmit={name => mutate(path, 'PUT', { name })} />}
           <div className="actions">
@@ -257,10 +265,16 @@ export default function Pantry({ user }) {
           </ul>
           <NameForm label="Nouvel article" action="Ajouter" disabled={busy}
             onSubmit={name => mutate(path + '/items', 'POST', { name })} />
+          <button type="button" className="secondary" disabled={busy || checkedCount === 0}
+            onClick={() => setConfirmation({
+              path: path + '/items?checked=true',
+              message: `Retirer les articles cochés de « ${list.name} » ?`,
+              notice: 'Articles cochés retirés.',
+            })}>Retirer les articles cochés</button>
         </article>
       })}
     </>}
-    {confirmation && <ConfirmDialog name={confirmation.name} busy={busy} onCancel={() => setConfirmation(null)}
-      onConfirm={() => mutate(confirmation.path, 'DELETE', undefined, 'Élément supprimé.')} />}
+    {confirmation && <ConfirmDialog message={confirmation.message} busy={busy} onCancel={() => setConfirmation(null)}
+      onConfirm={() => mutate(confirmation.path, 'DELETE', undefined, confirmation.notice ?? 'Élément supprimé.')} />}
   </section>
 }
