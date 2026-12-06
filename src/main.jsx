@@ -15,7 +15,7 @@ function App() {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [register, setRegister] = useState(false)
+  const [authView, setAuthView] = useState(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -30,11 +30,12 @@ function App() {
     setError('')
     const values = Object.fromEntries(new FormData(event.currentTarget))
     try {
-      setUser(await api(register ? 'register' : 'login', {
+      setUser(await api(authView === 'register' ? 'register' : 'login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(values),
       }))
+      setAuthView(null)
     } catch (error) {
       setError(error.status ? error.message : 'Impossible de joindre le serveur.')
     } finally {
@@ -55,34 +56,70 @@ function App() {
     }
   }
 
-  return (
+  function openAuth(view) {
+    setAuthView(view)
+    setError('')
+  }
+
+  const register = authView === 'register'
+  const showAuth = !loading && !user && authView
+
+  return <>
+    <header className="topbar">
+      <div className="topbar-inner">
+        <div className="brand">
+          <h1>Panier &amp; Paprika</h1>
+          <p>Recettes et listes de courses</p>
+        </div>
+        {!loading && (user ? <div className="account">
+          <span className="avatar" aria-hidden="true">{user.email[0].toUpperCase()}</span>
+          <span className="account-text">
+            <strong>{user.email}</strong>
+            <small>{user.role === 'Admin' ? 'Administrateur' : 'Utilisateur'}</small>
+          </span>
+          <button type="button" className="secondary" onClick={logout} disabled={busy}>Se déconnecter</button>
+        </div> : showAuth ? <div className="account">
+          <button type="button" className="secondary" onClick={() => openAuth(null)}>← Retour aux recettes</button>
+        </div> : <div className="account">
+          <button type="button" className="secondary" onClick={() => openAuth('register')}>Créer un compte</button>
+          <button type="button" onClick={() => openAuth('login')}>Se connecter</button>
+        </div>)}
+      </div>
+    </header>
     <main>
-      <header><h1>Panier &amp; Paprika</h1><p>Recettes et listes de courses</p></header>
-      <section aria-labelledby="account">
-        {loading ? <p role="status">Chargement…</p> : user ? <>
-          <h2 id="account">Mon compte</h2>
-          <p>{user.email}</p>
-          <p>{user.role === 'Admin' ? 'Administrateur' : 'Utilisateur'}</p>
-          <button type="button" onClick={logout} disabled={busy}>Se déconnecter</button>
-        </> : <>
-          <h2 id="account">{register ? 'Créer un compte' : 'Se connecter'}</h2>
-          <form onSubmit={submit} key={String(register)}>
-            <label>Adresse e-mail<input type="email" name="email" autoComplete="username" maxLength={254} required /></label>
-            <label>Mot de passe<input type="password" name="password" minLength={12} maxLength={128}
-              autoComplete={register ? 'new-password' : 'current-password'} required /></label>
-            {register && <small>Au moins 12 caractères.</small>}
-            <button type="submit" disabled={busy}>{register ? 'Créer mon compte' : 'Se connecter'}</button>
-          </form>
-          <button className="secondary" type="button" disabled={busy} onClick={() => {
-            setRegister(!register)
-            setError('')
-          }}>{register ? 'J’ai déjà un compte' : 'Créer un compte'}</button>
-        </>}
+      {loading && <p role="status">Chargement…</p>}
+      {error && !showAuth && <p role="alert" className="error">{error}</p>}
+      {showAuth && <section className="auth" aria-labelledby="auth-title">
+        <div className="auth-tabs" role="group" aria-label="Formulaire">
+          <button type="button" aria-pressed={!register} onClick={() => openAuth('login')}>Se connecter</button>
+          <button type="button" aria-pressed={register} onClick={() => openAuth('register')}>Créer un compte</button>
+        </div>
+        <h2 id="auth-title">{register ? 'Créer un compte' : 'Bon retour !'}</h2>
+        <p className="muted">{register
+          ? 'Crée ton compte pour enregistrer tes recettes, tes favoris et tes listes.'
+          : 'Connecte-toi pour retrouver tes recettes, tes favoris et tes listes.'}</p>
+        <form onSubmit={submit} key={authView}>
+          <label>Adresse e-mail<input type="email" name="email" autoComplete="username" maxLength={254} required /></label>
+          <label>Mot de passe<input type="password" name="password" minLength={12} maxLength={128}
+            autoComplete={register ? 'new-password' : 'current-password'} required /></label>
+          {register && <small>Au moins 12 caractères.</small>}
+          <button type="submit" disabled={busy}>{register ? 'Créer mon compte' : 'Se connecter'}</button>
+        </form>
         {error && <p role="alert" className="error">{error}</p>}
-      </section>
-      {!loading && <Pantry key={user?.id ?? 'guest'} user={user} />}
+        <p className="muted switch">{register ? 'Déjà un compte ? ' : 'Pas encore de compte ? '}
+          <button type="button" className="link" onClick={() => openAuth(register ? 'login' : 'register')}>
+            {register ? 'Se connecter' : 'Créer un compte'}
+          </button>
+        </p>
+        <div className="demo">
+          <strong>Comptes de démo</strong> (après <code>npm run seed</code>)<br />
+          user@demo.test · demo-user-password<br />
+          admin@demo.test · demo-admin-password
+        </div>
+      </section>}
+      {!loading && !showAuth && <Pantry key={user?.id ?? 'guest'} user={user} />}
     </main>
-  )
+  </>
 }
 
 createRoot(document.getElementById('root')).render(<App />)

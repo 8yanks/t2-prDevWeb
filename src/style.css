@@ -40,3 +40,32 @@ dialog::backdrop { background: #24291d88; }
 .tag { font-size: .8rem; font-weight: 500; padding: .1rem .5rem; border-radius: 1rem; background: #e7e1cf; vertical-align: middle; }
 .favorite { float: right; padding: .2rem .5rem; font-size: 1.3rem; line-height: 1; color: #b7791f; background: transparent; border-color: transparent; }
 fieldset { border: 1px solid #ddd7c8; border-radius: .6rem; }
+
+.topbar { background: #fffdf7; border-bottom: 1px solid #ddd7c8; }
+.topbar-inner { max-width: 74rem; margin: auto; padding: 1rem 1.25rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.brand { display: flex; flex-wrap: wrap; align-items: baseline; gap: .9rem; }
+.brand h1 { font-size: 2rem; }
+.brand p { margin: 0; color: #4b5340; }
+.account { display: flex; align-items: center; gap: .75rem; }
+.account .secondary { margin-top: 0; }
+.avatar { width: 2.4rem; height: 2.4rem; border-radius: 50%; background: #35462a; color: white; display: grid; place-items: center; font-weight: 700; }
+.account-text { display: grid; line-height: 1.25; }
+.account-text small { color: #4b5340; }
+main { max-width: 74rem; padding: 2rem 1.25rem; }
+main > section { margin-top: 0; }
+
+.auth { max-width: 28rem; margin: 2rem auto 0; padding: 2.25rem; }
+.auth h2 { font: 700 1.9rem/1.15 Georgia, serif; margin-bottom: .4rem; }
+.auth-tabs { display: flex; gap: .4rem; padding: .25rem; background: #efeadb; border-radius: .6rem; margin-bottom: 1.75rem; }
+.auth-tabs button { flex: 1; border: 0; background: transparent; color: #4b5340; }
+.auth-tabs button[aria-pressed=true] { background: #fffdf7; color: #25291c; font-weight: 600; }
+.muted { color: #4b5340; }
+.switch { text-align: center; }
+.link { border: 0; background: none; padding: 0; color: #35462a; font-weight: 600; text-decoration: underline; }
+.demo { margin-top: 1.75rem; padding: .9rem 1rem; border-radius: .6rem; background: #efeadb; font-size: .85rem; line-height: 1.5; }
+
+.section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+.section-head h2 { margin: 0; }
+.recipe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem; margin-top: 1rem; }
+.recipe-grid .entry { margin-top: 0; padding: 1.1rem; border: 1px solid #ddd7c8; border-radius: .8rem; background: white; }
+.filters { margin-top: .9rem; }

@@ -143,7 +143,6 @@ export default function Pantry({ user }) {
   const [tab, setTab] = useState('recipes')
   const [recipeQuery, setRecipeQuery] = useState('')  
   const [categoryFilter, setCategoryFilter] = useState('')
-  const [favoritesOnly, setFavoritesOnly] = useState(false)
   const [data, setData] = useState(null)
   const [editing, setEditing] = useState(null)
   const [confirmation, setConfirmation] = useState(null)
@@ -200,6 +199,7 @@ export default function Pantry({ user }) {
 
   const remove = (name, path) => setConfirmation({ message: `Supprimer « ${name} » ?`, path })
   const { recipes, ingredients, lists } = data ?? { recipes: [], ingredients: [], lists: [] }
+  const favoritesOnly = tab === 'favorites'
   const query = recipeQuery.trim().toLocaleLowerCase('fr')
   const visibleRecipes = recipes.filter(recipe => recipe.title.toLocaleLowerCase('fr').includes(query)
     && (!categoryFilter || recipe.category === categoryFilter)
@@ -209,23 +209,25 @@ export default function Pantry({ user }) {
     <nav className="actions" aria-label="Navigation">
       <button aria-pressed={tab === 'recipes'} onClick={() => navigate('recipes')} disabled={busy}>Recettes</button>      
       <button aria-pressed={tab === 'cook'} onClick={() => navigate('cook')} disabled={busy}>Que cuisiner ?</button>
+      {user && <button aria-pressed={tab === 'favorites'} onClick={() => navigate('favorites')} disabled={busy}>★ Mes favoris</button>}
       {user && <button aria-pressed={tab === 'lists'} onClick={() => navigate('lists')} disabled={busy}>Mes listes</button>}
       {user?.role === 'Admin' && <button aria-pressed={tab === 'ingredients'} onClick={() => navigate('ingredients')} disabled={busy}>Ingrédients</button>}
     </nav>
     {error && <p role="alert" className="error">{error}</p>}
     {message && <p role="status">{message}</p>}
     {!data && !error && <p role="status">Chargement…</p>}
-    {data && tab === 'recipes' && <>
-      <h2>Recettes</h2>
+    {data && (tab === 'recipes' || favoritesOnly) && <>
+      <div className="section-head">
+        <h2>{favoritesOnly ? 'Mes favoris' : 'Recettes'}</h2>
+        {user && !editing && <button onClick={() => setEditing({ kind: 'recipe' })} disabled={busy}>+ Nouvelle recette</button>}
+      </div>
       <label>Rechercher une recette
         <input type="search" value={recipeQuery} onChange={event => setRecipeQuery(event.target.value)} />
       </label>      
       <div className="actions filters" aria-label="Filtrer les recettes">
         {['', ...categories].map(category => <button type="button" key={category} aria-pressed={categoryFilter === category}
           onClick={() => setCategoryFilter(category)}>{category ? category + 's' : 'Toutes'}</button>)}
-        {user && <button type="button" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(!favoritesOnly)}>★ Mes favoris</button>}
       </div>
-      {user && !editing && <button onClick={() => setEditing({ kind: 'recipe' })} disabled={busy}>Nouvelle recette</button>}
       {editing?.kind === 'recipe' && <form className="entry" key={editing.id ?? 'new'} onSubmit={event => {
         event.preventDefault()
         const fields = new FormData(event.currentTarget)
@@ -249,7 +251,10 @@ export default function Pantry({ user }) {
         </div>
       </form>}
       {!recipes.length && <p>Aucune recette disponible.</p>}
-      {recipes.length > 0 && visibleRecipes.length === 0 && <p role="status">Aucune recette ne correspond à la recherche.</p>}
+      {favoritesOnly && !recipes.some(recipe => recipe.favorite)
+        ? <p role="status">Tu n’as pas encore de favori. Clique sur ☆ à côté d’une recette pour l’ajouter.</p>
+        : recipes.length > 0 && visibleRecipes.length === 0 && <p role="status">Aucune recette ne correspond à la recherche.</p>}
+      <div className="recipe-grid">
       {visibleRecipes.map(recipe => <article className="entry" key={recipe.id}>
         <h3>{recipe.title} {recipe.category && <small className="tag">{recipe.category}</small>}
           {user && <button type="button" className="favorite" disabled={busy} aria-pressed={recipe.favorite}
@@ -273,11 +278,11 @@ export default function Pantry({ user }) {
           <button disabled={busy}>Ajouter les ingrédients</button>
         </form> : <button className="secondary" disabled={busy} onClick={() => navigate('lists')}>Créer une liste de courses</button>)}
       </article>)}
+      </div>
     </>}
     {data && tab === 'cook' && <CookTab recipes={recipes} onShow={title => {
       navigate('recipes')
       setCategoryFilter('')
-      setFavoritesOnly(false)
       setRecipeQuery(title)
     }} />}
     {data && tab === 'ingredients' && <>
