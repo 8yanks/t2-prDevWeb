@@ -6,6 +6,7 @@
     "dev": "vite",
     "api": "node --watch server/index.js",
     "start": "node server/index.js",
+    "seed": "node server/seed.js",
     "build": "vite build",
     "test": "node --test"
   },
