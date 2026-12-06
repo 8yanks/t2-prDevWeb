@@ -1,6 +1,9 @@
 # Panier & Paprika
 
 Projet de cours du groupe U. Application React et API Node.js pour gérer des recettes, des ingrédients et des listes de courses.
+- Arthur : https://github.com/a3526SUDO
+- Louka : https://github.com/loukadslv
+- Yanis : https://github.com/8yanks
 
 ## Lancement local
 
