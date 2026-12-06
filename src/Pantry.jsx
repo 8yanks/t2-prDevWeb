@@ -90,9 +90,60 @@ function IngredientPicker({ catalog, initial = [] }) {
   </fieldset>
 }
 
+const categories = ['Entrée', 'Plat', 'Dessert']
+
+function CookTab({ recipes, onShow }) {
+  const [owned, setOwned] = useState(() => new Set())
+  const choices = [...new Map(recipes.flatMap(recipe => recipe.ingredients)
+    .map(ingredient => [ingredient.id, ingredient])).values()]
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+  const matches = recipes.filter(recipe => recipe.ingredients.length > 0).map(recipe => ({
+    recipe, missing: recipe.ingredients.filter(ingredient => !owned.has(ingredient.id)),
+  }))
+  const ready = matches.filter(match => match.missing.length === 0)
+  const almost = matches.filter(match => match.missing.length > 0 && match.missing.length <= 2)
+    .sort((a, b) => a.missing.length - b.missing.length)
+
+  function toggle(id, checked) {
+    setOwned(previous => {
+      const next = new Set(previous)
+      if (checked) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }
+
+  const card = ({ recipe, missing }) => <article className="entry" key={recipe.id}>
+    <h3>{recipe.title} {recipe.category && <small className="tag">{recipe.category}</small>}</h3>
+    {missing.length > 0 && <p>Il manque : {missing.map(ingredient => ingredient.name).join(', ')}</p>}
+    <button type="button" className="secondary" onClick={() => onShow(recipe.title)}>Voir la recette</button>
+  </article>
+
+  return <>
+    <h2>Que cuisiner ?</h2>
+    {choices.length === 0 ? <p>Aucune recette n’a encore d’ingrédients.</p> : <>
+      <fieldset>
+        <legend>Coche les ingrédients que tu as chez toi</legend>
+        {choices.map(ingredient => <label className="check" key={ingredient.id}>
+          <input type="checkbox" checked={owned.has(ingredient.id)}
+            onChange={event => toggle(ingredient.id, event.target.checked)} />
+          {ingredient.name}
+        </label>)}
+      </fieldset>
+      {owned.size > 0 && <button type="button" className="secondary" onClick={() => setOwned(new Set())}>Tout décocher</button>}
+      <h3>Réalisables maintenant ({ready.length})</h3>
+      {ready.length === 0 ? <p>Aucune recette réalisable avec ces ingrédients.</p> : ready.map(card)}
+      <h3>Il manque 1 ou 2 ingrédients ({almost.length})</h3>
+      {almost.length === 0 ? <p>Aucune recette proche.</p> : almost.map(card)}
+    </>}
+  </>
+}
+
 export default function Pantry({ user }) {
   const [tab, setTab] = useState('recipes')
-  const [recipeQuery, setRecipeQuery] = useState('')
+  const [recipeQuery, setRecipeQuery] = useState('')  
+  const [categoryFilter, setCategoryFilter] = useState('')
+  const [favoritesOnly, setFavoritesOnly] = useState(false)
   const [data, setData] = useState(null)
   const [editing, setEditing] = useState(null)
   const [confirmation, setConfirmation] = useState(null)
@@ -150,11 +201,14 @@ export default function Pantry({ user }) {
   const remove = (name, path) => setConfirmation({ message: `Supprimer « ${name} » ?`, path })
   const { recipes, ingredients, lists } = data ?? { recipes: [], ingredients: [], lists: [] }
   const query = recipeQuery.trim().toLocaleLowerCase('fr')
-  const visibleRecipes = recipes.filter(recipe => recipe.title.toLocaleLowerCase('fr').includes(query))
+  const visibleRecipes = recipes.filter(recipe => recipe.title.toLocaleLowerCase('fr').includes(query)
+    && (!categoryFilter || recipe.category === categoryFilter)
+    && (!favoritesOnly || recipe.favorite))
 
   return <section aria-label="Recettes et listes">
     <nav className="actions" aria-label="Navigation">
-      <button aria-pressed={tab === 'recipes'} onClick={() => navigate('recipes')} disabled={busy}>Recettes</button>
+      <button aria-pressed={tab === 'recipes'} onClick={() => navigate('recipes')} disabled={busy}>Recettes</button>      
+      <button aria-pressed={tab === 'cook'} onClick={() => navigate('cook')} disabled={busy}>Que cuisiner ?</button>
       {user && <button aria-pressed={tab === 'lists'} onClick={() => navigate('lists')} disabled={busy}>Mes listes</button>}
       {user?.role === 'Admin' && <button aria-pressed={tab === 'ingredients'} onClick={() => navigate('ingredients')} disabled={busy}>Ingrédients</button>}
     </nav>
@@ -165,17 +219,27 @@ export default function Pantry({ user }) {
       <h2>Recettes</h2>
       <label>Rechercher une recette
         <input type="search" value={recipeQuery} onChange={event => setRecipeQuery(event.target.value)} />
-      </label>
+      </label>      
+      <div className="actions filters" aria-label="Filtrer les recettes">
+        {['', ...categories].map(category => <button type="button" key={category} aria-pressed={categoryFilter === category}
+          onClick={() => setCategoryFilter(category)}>{category ? category + 's' : 'Toutes'}</button>)}
+        {user && <button type="button" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(!favoritesOnly)}>★ Mes favoris</button>}
+      </div>
       {user && !editing && <button onClick={() => setEditing({ kind: 'recipe' })} disabled={busy}>Nouvelle recette</button>}
       {editing?.kind === 'recipe' && <form className="entry" key={editing.id ?? 'new'} onSubmit={event => {
         event.preventDefault()
         const fields = new FormData(event.currentTarget)
         mutate(editing.id ? 'recipes/' + editing.id : 'recipes', editing.id ? 'PUT' : 'POST', {
           title: fields.get('title'), instructions: fields.get('instructions'), public: fields.has('public'),
+          category: fields.get('category') || null,
           ingredientIds: fields.getAll('ingredients').map(Number),
         })
       }}>
         <label>Titre<input name="title" required maxLength={100} defaultValue={editing.title} /></label>
+        <label>Catégorie<select name="category" defaultValue={editing.category ?? ''}>
+          <option value="">Aucune</option>
+          {categories.map(category => <option key={category}>{category}</option>)}
+        </select></label>
         <label>Préparation<textarea name="instructions" required maxLength={5000} defaultValue={editing.instructions} /></label>
         <label className="check"><input name="public" type="checkbox" defaultChecked={editing.public} />Recette publique</label>
         <IngredientPicker catalog={ingredients} initial={editing.ingredients} />
@@ -187,7 +251,12 @@ export default function Pantry({ user }) {
       {!recipes.length && <p>Aucune recette disponible.</p>}
       {recipes.length > 0 && visibleRecipes.length === 0 && <p role="status">Aucune recette ne correspond à la recherche.</p>}
       {visibleRecipes.map(recipe => <article className="entry" key={recipe.id}>
-        <h3>{recipe.title}</h3>
+        <h3>{recipe.title} {recipe.category && <small className="tag">{recipe.category}</small>}
+          {user && <button type="button" className="favorite" disabled={busy} aria-pressed={recipe.favorite}
+            aria-label={(recipe.favorite ? 'Retirer des favoris : ' : 'Ajouter aux favoris : ') + recipe.title}
+            onClick={() => mutate('recipes/' + recipe.id + '/favorite', recipe.favorite ? 'DELETE' : 'PUT', undefined,
+              recipe.favorite ? 'Retiré des favoris.' : 'Ajouté aux favoris.')}>{recipe.favorite ? '★' : '☆'}</button>}
+        </h3>
         {recipe.mine && <small>{recipe.public ? 'Publique' : 'Privée'}</small>}
         <p className="instructions">{recipe.instructions}</p>
         {recipe.ingredients.length > 0 && <p>{recipe.ingredients.map(ingredient => ingredient.name).join(', ')}</p>}
@@ -205,6 +274,12 @@ export default function Pantry({ user }) {
         </form> : <button className="secondary" disabled={busy} onClick={() => navigate('lists')}>Créer une liste de courses</button>)}
       </article>)}
     </>}
+    {data && tab === 'cook' && <CookTab recipes={recipes} onShow={title => {
+      navigate('recipes')
+      setCategoryFilter('')
+      setFavoritesOnly(false)
+      setRecipeQuery(title)
+    }} />}
     {data && tab === 'ingredients' && <>
       <h2>Catalogue d’ingrédients</h2>
       <NameForm label="Nouvel ingrédient" action="Ajouter" disabled={busy}

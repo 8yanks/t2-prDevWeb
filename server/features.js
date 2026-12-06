@@ -5,7 +5,12 @@ export function mountFeatures(app, db, currentUser) {
     CREATE TABLE IF NOT EXISTS recipe_ingredients (recipe INTEGER REFERENCES recipes(id) ON DELETE CASCADE, ingredient INTEGER REFERENCES ingredients(id) ON DELETE RESTRICT, PRIMARY KEY(recipe, ingredient));
     CREATE TABLE IF NOT EXISTS lists (id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id), name TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS items (id INTEGER PRIMARY KEY, list INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE, name TEXT NOT NULL COLLATE NOCASE, checked INTEGER NOT NULL DEFAULT 0, UNIQUE(list, name));
+    CREATE TABLE IF NOT EXISTS favorites (user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, recipe INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE, PRIMARY KEY(user, recipe));
   `)
+  if (!db.prepare('PRAGMA table_info(recipes)').all().some(column => column.name === 'category')) {
+    db.exec("ALTER TABLE recipes ADD COLUMN category TEXT CHECK(category IN ('Entrée', 'Plat', 'Dessert'))")
+  }
+  const categories = ['Entrée', 'Plat', 'Dessert']
   const all = (sql, ...args) => db.prepare(sql).all(...args)
   const get = (sql, ...args) => db.prepare(sql).get(...args)
   const run = (sql, ...args) => db.prepare(sql).run(...args)
@@ -44,7 +49,8 @@ export function mountFeatures(app, db, currentUser) {
        ORDER BY i.name`,
       recipe.id,
     )
-    return { ...data, public: Boolean(data.public), mine: owner === user?.id, ingredients }
+    const favorite = Boolean(user && get('SELECT 1 FROM favorites WHERE user = ? AND recipe = ?', user.id, recipe.id))
+    return { ...data, public: Boolean(data.public), mine: owner === user?.id, favorite, ingredients }
   }
 
   app.use(['/api/recipes', '/api/ingredients', '/api/shopping-lists'], (req, res, next) => {
@@ -62,9 +68,10 @@ export function mountFeatures(app, db, currentUser) {
     res.json(recipeData(recipe, req.user))
   })
   function saveRecipe(req, res) {
-    const { title, instructions, public: shared, ingredientIds } = req.body ?? {}
+    const { title, instructions, public: shared, ingredientIds, category = null } = req.body ?? {}
     const cleanTitle = label(title)
     const cleanInstructions = label(instructions, 5000)
+    if (category !== null && !categories.includes(category)) return invalid(res)
     if (!cleanTitle || !cleanInstructions || typeof shared !== 'boolean' || !Array.isArray(ingredientIds)
       || ingredientIds.length > 100 || ingredientIds.some(id => !Number.isSafeInteger(id))) return invalid(res)
     const ids = [...new Set(ingredientIds)]
@@ -72,8 +79,8 @@ export function mountFeatures(app, db, currentUser) {
     let id = req.params.id
     if (id && !get('SELECT id FROM recipes WHERE id = ? AND owner = ?', id, req.user.id)) return missing(res)
     transaction(() => {
-      if (id) run('UPDATE recipes SET title = ?, instructions = ?, public = ? WHERE id = ?', cleanTitle, cleanInstructions, Number(shared), id)
-      else id = run('INSERT INTO recipes(owner,title,instructions,public) VALUES (?,?,?,?)', req.user.id, cleanTitle, cleanInstructions, Number(shared)).lastInsertRowid
+      if (id) run('UPDATE recipes SET title = ?, instructions = ?, public = ?, category = ? WHERE id = ?', cleanTitle, cleanInstructions, Number(shared), category, id)
+      else id = run('INSERT INTO recipes(owner,title,instructions,public,category) VALUES (?,?,?,?,?)', req.user.id, cleanTitle, cleanInstructions, Number(shared), category).lastInsertRowid
       run('DELETE FROM recipe_ingredients WHERE recipe = ?', id)
       for (const ingredient of ids) run('INSERT INTO recipe_ingredients VALUES (?,?)', id, ingredient)
     })
@@ -83,6 +90,18 @@ export function mountFeatures(app, db, currentUser) {
   app.put('/api/recipes/:id', authenticated, saveRecipe)
   app.delete('/api/recipes/:id', authenticated, (req, res) => {
     if (!run('DELETE FROM recipes WHERE id = ? AND owner = ?', req.params.id, req.user.id).changes) return missing(res)
+    res.status(204).end()
+  })
+  app.use('/api/recipes/:id/favorite', authenticated, (req, res, next) => {
+    if (!get('SELECT id FROM recipes WHERE id = ? AND (public = 1 OR owner = ?)', req.params.id, req.user.id)) return missing(res)
+    next()
+  })
+  app.put('/api/recipes/:id/favorite', (req, res) => {
+    run('INSERT INTO favorites(user, recipe) VALUES (?, ?) ON CONFLICT DO NOTHING', req.user.id, req.params.id)
+    res.status(204).end()
+  })
+  app.delete('/api/recipes/:id/favorite', (req, res) => {
+    run('DELETE FROM favorites WHERE user = ? AND recipe = ?', req.user.id, req.params.id)
     res.status(204).end()
   })
 
