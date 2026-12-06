@@ -25,9 +25,21 @@ Dans un shell POSIX, utilisez `export ADMIN_EMAIL='admin@example.test'` et `expo
 
 Pour servir le front compilé et l’API ensemble, exécutez `npm run build` puis `npm start`. Ouvrez http://127.0.0.1:3001. Exécutez `npm test` pour vérifier les parcours d’authentification.
 
+## Données de démonstration
+
+Pour remplir la base locale avec des exemples, exécutez `npm run seed` depuis la racine du dépôt, puis lancez `npm run api` et `npm run dev` comme ci-dessus. La commande peut être relancée sans créer de doublons. Elle crée :
+
+- un compte administrateur `admin@demo.test` avec le mot de passe `demo-admin-password` ;
+- un compte utilisateur `user@demo.test` avec le mot de passe `demo-user-password` ;
+- 18 ingrédients, 9 recettes classées en entrées, plats et desserts (dont une recette privée de l’utilisateur, invisible pour l’administrateur), une liste de courses et un favori.
+
+Ces comptes de démonstration n’existent que dans la base locale de la personne qui lance la commande.
+
 ## Fonctionnalités
 
 - **Recettes**. Créer, modifier et supprimer ses recettes personnelles, choisir leur visibilité et sélectionner leurs ingrédients. Le catalogue public est accessible sans compte.
+- **Catégories et favoris**. Chaque recette peut être classée en entrée, plat ou dessert et filtrée par catégorie. Les comptes connectés ajoutent des recettes à leurs favoris avec l’étoile et peuvent n’afficher que celles-ci. Les favoris sont propres à chaque compte.
+- **Que cuisiner ?**. On coche les ingrédients disponibles chez soi et l’application affiche les recettes réalisables, puis celles où il manque un ou deux ingrédients en indiquant lesquels.
 - **Ingrédients**. Les comptes connectés peuvent consulter le catalogue. Le rôle Admin permet de créer, renommer et supprimer les ingrédients. Un ingrédient référencé par une recette est protégé contre la suppression.
 - **Listes de courses**. Créer, renommer et supprimer ses listes privées, gérer leurs articles et importer les ingrédients d’une recette accessible. Les imports répétés évitent les doublons.
 - **Composant réutilisable**. Le dialogue de confirmation sert à supprimer les recettes, les listes et les ingrédients.
